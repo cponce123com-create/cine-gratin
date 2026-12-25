@@ -35,12 +35,15 @@ export interface IdImportResult {
 /** Imports a movie by TMDB id. Returns true when a new entry was created. */
 export async function importMovie(tmdbId: number): Promise<boolean> {
   const outcome = await importMovieByTmdbId(tmdbId);
+  // A failure must not look like "it already existed": the run counts it.
+  if (outcome.status === "error") throw new Error(outcome.error ?? "No se pudo importar la película");
   return outcome.status === "imported";
 }
 
 /** Imports a series by TMDB id. Returns true when a new entry was created. */
 export async function importSeries(tmdbId: number): Promise<boolean> {
   const outcome = await importSeriesByTmdbId(tmdbId);
+  if (outcome.status === "error") throw new Error(outcome.error ?? "No se pudo importar la serie");
   return outcome.status === "imported";
 }
 
@@ -109,7 +112,8 @@ export async function importByImdbId(imdbId: string, type: "movie" | "series"): 
 
     const findRes = await tmdbFetch(`/find/${imdbId}?external_source=imdb_id`);
     if (!findRes.ok) {
-      return { imdb_id: imdbId, title: null, status: "not_found" };
+      if (findRes.status === 404) return { imdb_id: imdbId, title: null, status: "not_found" };
+      return { imdb_id: imdbId, title: null, status: "error", error: `TMDB respondió ${findRes.status}` };
     }
 
     const findData = (await findRes.json()) as {

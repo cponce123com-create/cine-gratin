@@ -327,7 +327,7 @@ export default function TmdbScraper() {
 
     try {
       for (const type of ["movie", "series"] as const) {
-        const response = await fetch(`${BASE_URL}/api/movies/admin/backfill-cast-stream?type=${type}`, {
+        const response = await fetch(`${BASE_URL}/api/admin/backfill-cast-stream?type=${type}`, {
           credentials: "include",
         });
         if (!response.ok || !response.body)

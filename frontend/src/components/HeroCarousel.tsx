@@ -1,15 +1,13 @@
 import { memo, useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { Movie, Series } from "@/lib/types";
-import { optimizeImageUrl } from "@/lib/utils";
+import { optimizeImageUrl, tmdbBackdropSrcSet, tmdbBackdropUrl } from "@/lib/utils";
+import { FALLBACK_BG } from "@/components/detail/constants";
 import { PlayIcon } from "@/components/icons";
 
 interface HeroCarouselProps {
   items: { item: Movie | Series; type: "movie" | "series" }[];
 }
-
-const FALLBACK_BG =
-  "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1400&auto=format&fit=crop";
 
 function InfoIcon() {
   return (
@@ -72,7 +70,10 @@ const HeroCarousel = memo(function HeroCarousel({ items }: HeroCarouselProps) {
 
         // Solo cargar la imagen actual, la siguiente y la anterior para ahorrar ancho de banda
         const shouldLoad = isCurrent || isNext || isPrev;
-        const bgUrl = optimizeImageUrl(entry.item.background_url || entry.item.poster_url, "large");
+        const backdrop = entry.item.background_url;
+        const bgUrl = backdrop
+          ? tmdbBackdropUrl(backdrop, "w1280")
+          : optimizeImageUrl(entry.item.poster_url, "large");
 
         return (
           <div
@@ -84,12 +85,16 @@ const HeroCarousel = memo(function HeroCarousel({ items }: HeroCarouselProps) {
             {shouldLoad && (
               <img
                 src={bgUrl || FALLBACK_BG}
+                srcSet={(backdrop && tmdbBackdropSrcSet(backdrop)) || undefined}
+                sizes="100vw"
                 alt={entry.item.title}
                 fetchPriority={isCurrent ? "high" : "low"}
                 loading={idx === 0 ? "eager" : "lazy"}
                 className="w-full h-full object-cover object-center"
                 onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src = FALLBACK_BG;
+                  // Sin quitar el srcset, el navegador ignoraría el nuevo src.
+                  e.currentTarget.removeAttribute("srcset");
+                  e.currentTarget.src = FALLBACK_BG;
                 }}
               />
             )}
@@ -101,12 +106,13 @@ const HeroCarousel = memo(function HeroCarousel({ items }: HeroCarouselProps) {
       <div className="absolute inset-x-0 bottom-0 h-48 hero-gradient-bottom" />
 
       {/* Content */}
-      <div className="relative z-10 flex flex-col justify-end h-full pb-16 px-6 sm:px-10 lg:px-16 max-w-3xl">
+      {/* Mismo contenedor que la barra superior y las filas, para que alineen. */}
+      <div className="relative z-10 mx-auto flex h-full w-full max-w-7xl flex-col justify-end px-4 pb-16 sm:px-6 lg:px-8">
         <div className="mb-4">
           <span className="inline-block px-2 py-1 rounded bg-brand-red text-white text-[10px] font-bold uppercase tracking-wider mb-2">
             {type === "movie" ? "Película" : "Serie"} Destacada
           </span>
-          <h1 className="text-3xl sm:text-5xl font-black text-white leading-tight mb-3 drop-shadow-lg">
+          <h1 className="max-w-3xl text-3xl sm:text-5xl font-black text-white leading-tight mb-3 drop-shadow-lg">
             {item.title}
           </h1>
         </div>
@@ -181,16 +187,20 @@ const HeroCarousel = memo(function HeroCarousel({ items }: HeroCarouselProps) {
       </button>
 
       {/* Indicators */}
-      <div className="absolute bottom-8 right-8 z-20 flex gap-2">
+      <div className="absolute bottom-3 right-4 z-20 flex sm:right-6 lg:right-8">
         {items.map((_, idx) => (
           <button
             key={idx}
             onClick={() => setCurrentIndex(idx)}
-            className={`h-1.5 rounded-full transition-all ${
-              idx === currentIndex ? "w-8 bg-brand-red" : "w-4 bg-white/30 hover:bg-white/50"
-            }`}
+            className="group/dot flex h-11 min-w-6 items-center justify-center"
             aria-label={`Ir al slide ${idx + 1}`}
-          />
+          >
+            <span
+              className={`h-1.5 rounded-full transition-all ${
+                idx === currentIndex ? "w-8 bg-brand-red" : "w-4 bg-white/30 group-hover/dot:bg-white/50"
+              }`}
+            />
+          </button>
         ))}
       </div>
     </div>

@@ -113,7 +113,11 @@ app.use(
   compression({
     filter: (req, res) => {
       // Don't compress SSE (Server-Sent Events) — flushHeaders doesn't work with compression
-      if (req.url?.includes("/vidsrc-scan-stream") || req.url?.includes("/scan-networks-stream")) {
+      if (
+        req.url?.includes("/vidsrc-scan-stream") ||
+        req.url?.includes("/scan-networks-stream") ||
+        req.url?.includes("/backfill-cast-stream")
+      ) {
         return false;
       }
       return compression.filter(req, res);

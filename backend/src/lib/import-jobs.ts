@@ -31,7 +31,7 @@ import {
   type ResolvedItem,
 } from "./catalog-import";
 import { tmdbFetch } from "./tmdb-client";
-import { badRequest } from "./errors";
+import { ApiError, badRequest } from "./errors";
 
 export type ImportJobStatus = "queued" | "running" | "completed" | "partial" | "failed" | "cancelled";
 
@@ -568,18 +568,17 @@ export async function previewItems(items: string[], type: "movie" | "series"): P
     concurrency: getConfig().importConcurrency,
   });
 
-  return results.map((result, index) =>
-    result.status === "fulfilled"
-      ? result.value
-      : {
-          input: items[index] ?? "",
-          type,
-          title: null,
-          year: null,
-          posterUrl: null,
-          imdbId: null,
-          tmdbId: null,
-          status: "not_found" as const,
-        },
-  );
+  // A title that could not be checked is not a title that does not exist: the
+  // preview fails with a clear message instead of listing it as "not found".
+  const resolved = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+  const failed = results.length - resolved.length;
+  if (failed > 0) {
+    logger.warn({ failed, total: results.length }, "Import preview could not reach TMDB");
+    throw new ApiError(
+      424,
+      `TMDB no respondió al consultar ${failed} de ${results.length} título(s). Inténtalo de nuevo.`,
+      "tmdb_unavailable",
+    );
+  }
+  return resolved;
 }

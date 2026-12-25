@@ -25,6 +25,21 @@ export function optimizeImageUrl(
 }
 
 /**
+ * Fondo de TMDB en el ancho pedido. Los fondos existen en w300, w780 y w1280;
+ * los tamaños de `optimizeImageUrl` son de póster y a pantalla completa se ven
+ * borrosos.
+ */
+export function tmdbBackdropUrl(url: string, width: "w780" | "w1280"): string {
+  return url.includes("tmdb.org/t/p/") ? url.replace(/\/t\/p\/[^/]+/, `/t/p/${width}`) : url;
+}
+
+/** srcset de un fondo de TMDB: w780 en celulares y w1280 en pantallas grandes. */
+export function tmdbBackdropSrcSet(url: string): string {
+  if (!url.includes("tmdb.org/t/p/")) return "";
+  return `${tmdbBackdropUrl(url, "w780")} 780w, ${tmdbBackdropUrl(url, "w1280")} 1280w`;
+}
+
+/**
  * Genera un srcset responsivo para imágenes de póster de TMDB.
  * Permite al navegador elegir el tamaño óptimo según el dispositivo y la DPR.
  */
