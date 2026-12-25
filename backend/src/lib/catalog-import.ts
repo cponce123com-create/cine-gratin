@@ -270,8 +270,11 @@ export async function importSeriesByTmdbId(tmdbId: number): Promise<ImportOutcom
 }
 
 /**
- * Fills only the fields that are still empty on an existing entry.
- * Values edited by hand are never overwritten.
+ * Updates an existing entry.
+ *
+ * The fields that can be edited in the panel are only filled when they are
+ * empty, so manual edits are never overwritten. The data that changes over time
+ * and only TMDB knows (rating and, for series, seasons and status) is refreshed.
  */
 async function fillMissingMovieFields(id: string, data: RawMedia, tmdbId: number): Promise<void> {
   const castFull = Array.isArray(data.cast_full) ? data.cast_full : [];
@@ -285,7 +288,8 @@ async function fillMissingMovieFields(id: string, data: RawMedia, tmdbId: number
             keywords = CASE WHEN cardinality(keywords) = 0 THEN $5 ELSE keywords END,
             cast_list = CASE WHEN cardinality(cast_list) = 0 THEN $6 ELSE cast_list END,
             synopsis = CASE WHEN synopsis = '' THEN $7 ELSE synopsis END,
-            genres = CASE WHEN cardinality(genres) = 0 THEN $8 ELSE genres END
+            genres = CASE WHEN cardinality(genres) = 0 THEN $8 ELSE genres END,
+            rating = CASE WHEN $10::numeric > 0 THEN $10::numeric ELSE rating END
       WHERE id = $9`,
     [
       JSON.stringify(castFull),
@@ -297,12 +301,14 @@ async function fillMissingMovieFields(id: string, data: RawMedia, tmdbId: number
       data.synopsis ?? "",
       asStringArray(data.genres),
       id,
+      data.rating ?? 0,
     ],
   );
 }
 
 async function fillMissingSeriesFields(id: string, data: RawMedia, tmdbId: number): Promise<void> {
   const castFull = Array.isArray(data.cast_full) ? data.cast_full : [];
+  const seasons = Array.isArray(data.seasons_data) ? data.seasons_data : [];
 
   await pool.query(
     `UPDATE cv_series
@@ -313,7 +319,12 @@ async function fillMissingSeriesFields(id: string, data: RawMedia, tmdbId: numbe
             keywords = CASE WHEN cardinality(keywords) = 0 THEN $5 ELSE keywords END,
             cast_list = CASE WHEN cardinality(cast_list) = 0 THEN $6 ELSE cast_list END,
             synopsis = CASE WHEN synopsis = '' THEN $7 ELSE synopsis END,
-            genres = CASE WHEN cardinality(genres) = 0 THEN $8 ELSE genres END
+            genres = CASE WHEN cardinality(genres) = 0 THEN $8 ELSE genres END,
+            rating = CASE WHEN $10::numeric > 0 THEN $10::numeric ELSE rating END,
+            status = COALESCE(NULLIF($11::text, ''), status),
+            end_year = CASE WHEN $11::text = '' THEN end_year ELSE $12::int END,
+            total_seasons = CASE WHEN jsonb_array_length($13::jsonb) > 0 THEN $14::int ELSE total_seasons END,
+            seasons_data = CASE WHEN jsonb_array_length($13::jsonb) > 0 THEN $13::jsonb ELSE seasons_data END
       WHERE id = $9`,
     [
       JSON.stringify(castFull),
@@ -325,6 +336,11 @@ async function fillMissingSeriesFields(id: string, data: RawMedia, tmdbId: numbe
       data.synopsis ?? "",
       asStringArray(data.genres),
       id,
+      data.rating ?? 0,
+      data.status ?? "",
+      data.end_year ?? null,
+      JSON.stringify(seasons),
+      data.total_seasons || seasons.length,
     ],
   );
 }
@@ -370,6 +386,7 @@ export async function resolveItem(input: string, type: "movie" | "series"): Prom
 
   if (!resolvedTmdbId && imdbId) {
     const res = await tmdbFetch(`/find/${imdbId}?external_source=imdb_id`);
+    if (!res.ok && res.status !== 404) throw new Error(`TMDB respondió ${res.status}`);
     if (!res.ok) {
       return {
         input,

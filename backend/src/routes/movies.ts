@@ -439,7 +439,7 @@ router.patch(
   asyncHandler(async (req: Request, res: Response) => {
     const id = parseStringParam(req.params["id"], { maxLength: 120, name: "id" });
     if (id) {
-      await pool.query("UPDATE movies SET views = views + 1 WHERE id = $1", [id]);
+      await pool.query("UPDATE movies SET views = views + 1 WHERE id = $1 OR imdb_id = $1", [id]);
     }
     res.json({ ok: true });
   }),

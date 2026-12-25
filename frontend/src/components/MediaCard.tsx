@@ -47,7 +47,10 @@ const MediaCard = memo(function MediaCard({ item, type, size = "md" }: MediaCard
             decoding="async"
             fetchPriority="low"
             onError={(e) => {
-              (e.currentTarget as HTMLImageElement).src = FALLBACK_POSTER;
+              // El srcset tiene prioridad sobre el src: si no se quita, el
+              // navegador vuelve a pedir la imagen rota una y otra vez.
+              e.currentTarget.removeAttribute("srcset");
+              e.currentTarget.src = FALLBACK_POSTER;
             }}
             className="w-full h-full object-cover transition-opacity duration-300"
           />

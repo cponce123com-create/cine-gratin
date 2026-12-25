@@ -67,8 +67,13 @@ export async function apiPost<T>(path: string, body: unknown, signal?: AbortSign
   });
 }
 
+/**
+ * Public counters (views). They do not need a session, so the cookie is left
+ * out on purpose: with it, the server would demand a CSRF token and reject the
+ * request (403) whenever the administrator was signed in.
+ */
 export async function apiPatch(path: string): Promise<void> {
-  await fetch(`${BASE_URL}${path}`, { method: "PATCH", credentials: "include" }).catch(() => {});
+  await fetch(`${BASE_URL}${path}`, { method: "PATCH", credentials: "omit" }).catch(() => {});
 }
 
 /** Session-aware fetch used by every administrative endpoint. */
@@ -276,11 +281,12 @@ export const deleteMovie = (id: string | number): Promise<void> =>
 export const deleteSeries = (id: string | number): Promise<void> =>
   adminDelete(`/api/admin/series/${encodeURIComponent(String(id))}`);
 
-export const saveMovie = (movie: Partial<Movie>): Promise<Movie> =>
-  adminPost(`/api/admin/movies${movie.id ? `/${encodeURIComponent(String(movie.id))}` : ""}`, movie);
+// The identifier travels in the body: the API creates or updates the entry
+// through a single route (there is no POST /api/admin/movies/:id).
+export const saveMovie = (movie: Partial<Movie>): Promise<Movie> => adminPost("/api/admin/movies", movie);
 
 export const saveSeries = (series: Partial<Series>): Promise<Series> =>
-  adminPost(`/api/admin/series${series.id ? `/${encodeURIComponent(String(series.id))}` : ""}`, series);
+  adminPost("/api/admin/series", series);
 
 // ── Catalogue management (server-side pagination, filters and sorting) ───────
 

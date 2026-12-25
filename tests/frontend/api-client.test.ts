@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setCsrfToken } from "@/lib/auth";
-import { adminPost, apiFetch, getSession } from "@/lib/api";
+import { adminPost, apiFetch, getSession, saveMovie, saveSeries, trackMovieView } from "@/lib/api";
 
 /**
  * The API client is the point where the CSRF token travels: these tests
@@ -35,6 +35,20 @@ describe("cliente de la API", () => {
     expect(headers.get("X-CSRF-Token")).toBe("token-de-prueba");
     expect(init.credentials).toBe("include");
     expect(init.method).toBe("POST");
+  });
+
+  it("guarda las ediciones en la ruta que existe en la API", async () => {
+    await saveMovie({ id: "auto_tt1", title: "Prueba" });
+    await saveSeries({ id: "auto_tt2", title: "Prueba" });
+
+    const urls = fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname);
+    expect(urls).toEqual(["/api/admin/movies", "/api/admin/series"]);
+  });
+
+  it("cuenta las vistas sin enviar la sesión", async () => {
+    await trackMovieView("tt1");
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.credentials).toBe("omit");
   });
 
   it("no envía el token CSRF en las peticiones de solo lectura", async () => {
