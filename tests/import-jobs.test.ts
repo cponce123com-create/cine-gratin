@@ -307,20 +307,23 @@ describe("motor de trabajos de importación", () => {
     });
     const second = await createImportJob({ type: "movie", source: "test", items: ["tt9000204"] });
 
-    const firstFinished = await waitForJob(first.id, 20000);
-    expect(["completed", "partial"]).toContain(firstFinished.status);
+    // Los dos se lanzan a la vez y cualquiera puede tomar el turno: lo que se
+    // garantiza es que solo uno se ejecuta y que el otro espera en la cola.
+    const winner = await Promise.any([waitForJob(first.id, 20000), waitForJob(second.id, 20000)]);
+    expect(["completed", "partial"]).toContain(winner.status);
 
-    // Al terminar el primero, el segundo sigue en la cola: nunca se marca como
-    // fallido por una condicion temporal de concurrencia.
-    const queued = await getImportJob(second.id);
+    // Al terminar uno, el otro sigue en la cola: nunca se marca como fallido
+    // por una condicion temporal de concurrencia.
+    const waitingId = winner.id === first.id ? second.id : first.id;
+    const queued = await getImportJob(waitingId);
     expect(queued?.status).toBe("queued");
     expect(queued?.error).toBeNull();
 
     // El worker del proceso reclama el siguiente trabajo de la cola.
     await processNextQueuedJob();
-    const secondFinished = await waitForJob(second.id, 20000);
-    expect(["completed", "partial"]).toContain(secondFinished.status);
-    expect(secondFinished.failed).toBe(0);
+    const lastFinished = await waitForJob(waitingId, 20000);
+    expect(["completed", "partial"]).toContain(lastFinished.status);
+    expect(lastFinished.failed).toBe(0);
   });
 
   it("el trabajo se puede reclamar una sola vez", async () => {
